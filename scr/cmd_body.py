@@ -22,6 +22,7 @@ while True:
  ├[2] 2012
  ├[3] УП по очередям
  ├[4] ДСЕ по СЗ и Извещениям
+ ├[5] Проблемы и задачи УП и технологии
  ├[365] Загрузка годового отчета
  ├[0] Конец
  └─[Программа №:  """)
@@ -37,6 +38,8 @@ while True:
             choice_programm = 3
         elif choice_programm in ['4', 'сз']:
             choice_programm = 4
+        elif choice_programm in ['5', 'жп', 'ЖП', 'журнал проблем']:
+            choice_programm = 5
         elif choice_programm in ['365', 'годовой отчет', 'годовой отчёт']:
             choice_programm = 365
         else:
@@ -47,7 +50,7 @@ while True:
     line_text_choice_input_dse = 'Выберите способ ввода ДСЕ: '
     indentation_choice_input_dse = (61 - len(line_text_choice_input_dse) - 2) / 2
 
-    if not choice_programm in [365, 3, 4]:
+    if not choice_programm in [365, 3, 4, 5]:
         choice_input_dse = input(f"""
   ┌───────────────────────────────────────────────────────────┐
  ┌┤{'':<{indentation_choice_input_dse}}{line_text_choice_input_dse}{'':<{indentation_choice_input_dse}}│
@@ -61,7 +64,7 @@ while True:
             print('\n')
             continue
         if not choice_input_dse in ['1', '2']: continue
-    elif choice_programm in [4]:
+    elif choice_programm in [4, 5]:
         choice_input_dse = '4'
     else:
         choice_input_dse = '3'
@@ -194,28 +197,39 @@ while True:
     if choice_input_dse == '4':
         while True:
             if '1' in input('''  ┌[4] Источник ссылки:
-  ├[1] Указать новую
-  ├[0] Оставить текущую
+  ├[1] Ввести другую
+  ├[0] Использовать сохранённую
   └┬[Ввод: '''):
 
-                print("   ├─[4i][1] Введите путь к файлу, или 0 для отмены выбора: ", end='')
+                print(f"   ├─[{choice_programm}i][1] Введите путь к файлу, или 0 для отмены выбора: ", end='')
                 path_to_excel_file = input()
                 if path_to_excel_file in ['0', 'выход']:
                     print(f'   ├[0] Выход')
                     main_menu = True
-
                     break
+                if '"' in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace('"', '')
+                if "'" in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace("'", '')
             else:
-                path_to_excel_file = r"Y:\Служба Главного инженера\ОГТ\ЧПУ\ДСЕ по СЗ и Извещениям.xlsx"
+                path_to_excel_file = None
 
-            if '"' in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace('"', '')
-            if "'" in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace("'", '')
-            print(f'   └┬[4i] Запуск программы: [{choice_programm}]')
+            print(f'   └┬[{choice_programm}i] Запуск программы: [{choice_programm}]')
 
             start_time = time.time()
 
-            if choice_programm == 4: MainLogic().start_semi_automatic_update_report(
-                path_to_excel_file=path_to_excel_file, user_selected_program=choice_programm)
+            if choice_programm == 4:
+                if path_to_excel_file is None:
+                    path_to_excel_file = r"Y:\Служба Главного инженера\ОГТ\ЧПУ\ДСЕ по СЗ и Извещениям.xlsx"
+                MainLogic().start_semi_automatic_update_report(
+                    path_to_excel_file=path_to_excel_file
+                    , user_selected_program=choice_programm
+                )
+            if choice_programm == 5:
+                if path_to_excel_file is None:
+                    path_to_excel_file = r"Y:\Производство\цех 100\ЧПУ 11403\Проблемы и задачи УП и технологии.xlsx"
+                MainLogic().start_semi_automatic_update_report(
+                    path_to_excel_file=path_to_excel_file
+                    , user_selected_program=choice_programm
+                )
 
             elapsed = time.time() - start_time
             duration = timedelta(seconds=elapsed)
