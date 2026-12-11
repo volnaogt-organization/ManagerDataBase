@@ -59,7 +59,7 @@ class SQLiteDatabaseLogProblemsEnterprise:
     def get_all_db_program(self) -> Dict[str, Dict[str, Dict[str, Dict[str, Any]]]]:
         """
         Возвращает данные в формате вложенного словаря.
-        Структура: Flow -> Segment -> AccountingOrder -> данные_строки.
+        Структура: WorkCenter -> DrawNoStr -> AccountingOrder -> данные_строки.
         """
         rows = self.data_base.get_all()
         result = {}

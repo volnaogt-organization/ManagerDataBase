@@ -1,5 +1,8 @@
+import time
+import logging
 import pandas as pd
-from datetime import datetime
+
+from datetime import timedelta, datetime
 
 from scr.excel_assets.readers.excel_fast_reader_row import ExcelReader
 from scr.database_assets.handling_database.handler_log_problems_of_enterprise import SQLiteDatabaseLogProblemsEnterprise
@@ -11,6 +14,14 @@ class HandlerLogProblemsEnterprise:
         self.data_color_cell = {}
         self.data = {}
 
+        # Настраиваем один раз при старте
+        logging.basicConfig(
+            level=logging.INFO,  # Минимальный уровень (DEBUG не попадёт в лог)
+            format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S",
+            # filename="app.log",  # Раскомментируйте, чтобы писать в файл вместо консоли
+            # encoding="utf-8",    # Обязательно для кириллицы при записи в файл
+        )
 
     def read_file(self, path_to_file):
         reader = ExcelReader(
@@ -20,17 +31,19 @@ class HandlerLogProblemsEnterprise:
         )
         self.data = reader.get_dict_all_data()
 
-
     def save_database(self):
         database_log_problems_of_enterprise = SQLiteDatabaseLogProblemsEnterprise()
         database_log_problems_of_enterprise.delete_all()
 
         date = datetime.now().strftime("%d.%m.%Y")
 
+        def fmt(v):
+            return v.strftime("%d.%m.%Y") if hasattr(v, "strftime") else str(v)[:10]
+
         for idx_row, row_data in self.data.items():
-            date_letter = row_data.get('Дата', None)
+            date_letter = fmt(row_data.get('Дата', None))
             draw_no_str = row_data.get('ДСЕ', None)
-            completion_date = row_data.get('Дата выполнения:', None)
+            completion_date = fmt(row_data.get('Дата выполнения:', None))
             database_log_problems_of_enterprise.set_program_db(
                 Number=row_data.get('номер ', None)
                 , DateLetter=date_letter
@@ -65,6 +78,18 @@ class HandlerLogProblemsEnterprise:
                 , DateLetterDrawNoStrCompletionDate=f'{date_letter}/{draw_no_str}/{completion_date}'
             )
 
+    def run(self, *args):
+        st_time = time.time()
+        print('Проблемы и задачи УП')
+        path_to_file = r"Y:\Производство\цех 100\ЧПУ 11403\Проблемы и задачи УП и технологии.xlsx"
+        self.read_file(path_to_file=path_to_file)
+        self.save_database()
+        elapsed = time.time() - st_time
+        duration = timedelta(seconds=elapsed)
+        print('Готово')
+
+        return f''
+
     def main(self, path_to_file):
         self.read_file(path_to_file=path_to_file)
         self.save_database()
@@ -76,9 +101,3 @@ if __name__ == '__main__':
     app.main(
         path_to_file=r"C:\Users\yakovlev_nd\Desktop\Tests\ManagerDataBase\Проблемы и задачи УП и технологии.xlsx"
     )
-# app = ExcelReader(
-#     file_path=r"C:\Users\yakovlev_nd\Documents\тест план года.xlsx"
-#     , header_row=13
-# )
-# for idx_row, row in app.get_dict_all_data().items():
-#     print(idx_row,row)

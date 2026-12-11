@@ -35,27 +35,34 @@ class HandlerSzNotifications:
             date_letter = fmt(row_data.get('Дата пиьсма'))
 
             batch.append(
-            {
-                'DateLetter': date_letter,
-                'InformationLetter': row_data.get('Инф из письма'),
-                'PDrawNoStr': pdraw,
-                'PShortName': row_data.get('Наименование'),
-                'DrawNoStr': draw,
-                'ShortName': row_data.get('Наименование2'),
-                'Signed': fmt(row_data.get('Подписано')),
-                'WorkCenter': row_data.get('РЦ'),
-                'Completed': fmt(row_data.get('Выполнено')),
-                'WorkCenterAccordingTechnicalPlan': row_data.get('РЦ по ТП'),
-                'Comments': row_data.get('Комментарии'),
-                'Closed': row_data.get('Закрыто'),
-                'AutoCommentParameter': row_data.get('Авто коммент. (параметр автоматизации)'),
-                'Terrorist': row_data.get('Технолог'),
-                'DateStart': date,
-                'DateLetterPDrawNoStrDrawNoStr': f'{date_letter}/{pdraw}/{draw}/{len(batch)}',
-            }
-        )
+                {
+                    'DateLetter': date_letter,
+                    'InformationLetter': row_data.get('Инф из письма'),
+                    'PDrawNoStr': pdraw,
+                    'PShortName': row_data.get('Наименование'),
+                    'DrawNoStr': draw,
+                    'ShortName': row_data.get('Наименование2'),
+                    'Signed': fmt(row_data.get('Подписано')),
+                    'WorkCenter': row_data.get('РЦ'),
+                    'Completed': fmt(row_data.get('Выполнено')),
+                    'WorkCenterAccordingTechnicalPlan': row_data.get('РЦ по ТП'),
+                    'Comments': row_data.get('Комментарии'),
+                    'Closed': row_data.get('Закрыто'),
+                    'AutoCommentParameter': row_data.get('Авто коммент. (параметр автоматизации)'),
+                    'Terrorist': row_data.get('Технолог'),
+                    'DateStart': date,
+                    'DateLetterPDrawNoStrDrawNoStr': f'{date_letter}/{pdraw}/{draw}/{len(batch)}',
+                }
+            )
 
         db.replace_all_notifications(batch)
+
+    def run(self, *args):
+        print('ДСЕ по СЗ')
+        path_to_file = r"Y:\Служба Главного инженера\ОГТ\ЧПУ\ДСЕ по СЗ и Извещениям.xlsx"
+        self.read_file(path_to_file)
+        self.save_database()
+        print('Готово')
 
     def main(self, path_to_file):
         self.read_file(path_to_file)
