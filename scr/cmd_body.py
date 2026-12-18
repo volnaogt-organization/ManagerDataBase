@@ -1,243 +1,328 @@
 import os
 import time
+import random
+import logging
 
-from datetime import timedelta, datetime
+from datetime import timedelta
+from pathlib import Path
 
 from scr.manager_database import MainLogic
 from scr.handler.handlers_excel.handler_reader_excel import DataAcquisition, ReaderExcelColumn
 
-main_menu = True
-choice_programm = 0
-while True:
-    if main_menu:
-        line_text_choice_program = 'Выберите отчет который хотите обновить в базе данных:'
-        indentation_choice_program = (61 - len(line_text_choice_program) - 2) / 2
-        choice_programm = input(f"""╔══════════════════════════════════════════════════════════════╗
+
+# ─── Константы ───────────────────────────────────────────────────────────────
+logger = logging.getLogger(__name__)
+
+RESULT_REPORT_PATH = Path.cwd() / 'result_manager_database_reports.xlsx'
+
+PROGRAMS_NO_SAVE = {365,4}
+
+PROGRAM_ALIASES = {
+    '1': 1010, '1010': 1010,
+    '2': 2012, '2012': 2012,
+    '3': 3,
+    '4': 4, 'сз': 4,
+    '5': 5, 'жп': 5, 'журнал проблем': 5,
+    '6': 6, 'список': 6, 'задачи': 6,
+    '365': 365, 'годовой отчет': 365, 'годовой отчёт': 365,
+}
+
+DEFAULT_REPORT_PATHS = {
+    4: r"Y:\Служба Главного инженера\ОГТ\ЧПУ\ДСЕ по СЗ и Извещениям.xlsx",
+    5: r"Y:\Производство\цех 100\ЧПУ 11403\Проблемы и задачи УП и технологии.xlsx",
+}
+
+
+# ─── Утилиты ─────────────────────────────────────────────────────────────────
+def clear_screen() -> None:
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def strip_path(path: str) -> str:
+    """Убирает кавычки и пробелы из пути, скопированного из проводника."""
+    return path.strip().replace('"', '').replace("'", '')
+
+
+def split_dse_input(raw: str) -> list[str]:
+    """Разбирает строку с ДСЕ, разделённых символом '$'."""
+    return [part.strip() for part in raw.split('$') if part.strip()]
+
+
+def ask_open_excel(indent: str = '   ') -> None:
+    answer = input(f'{indent}└ Открыть excel файл? [y/N]: ').strip().lower()
+    if answer in ('y', 'yes'):
+        os.startfile(RESULT_REPORT_PATH)
+
+
+def report_duration(duration: timedelta, no_save: bool, indent: str = '   ') -> None:
+    bullet = '└' if no_save else '├'
+    print(f'{indent}{bullet}[Success] Время выполнения программы: {duration} сек.')
+
+
+def run_and_report(action, program: int, indent: str = '   ') -> None:
+    """Выполняет действие, замеряет время, печатает отчёт и предлагает открыть файл."""
+    start = time.time()
+    action()
+    duration = timedelta(seconds=time.time() - start)
+    no_save = program in PROGRAMS_NO_SAVE
+    report_duration(duration, no_save, indent)
+    if not no_save:
+        ask_open_excel(indent)
+
+
+# ─── Промпты ─────────────────────────────────────────────────────────────────
+def main_menu_prompt() -> str:
+    line = 'Выберите отчет который хотите обновить в базе данных:'
+    pad = (61 - len(line) - 2) / 2
+    return f"""╔══════════════════════════════════════════════════════════════╗
 {'║':<22} {'Manager DataBase':<40}║
 ╚══════════════════════════════════════════════════════════════╝
   ┌───────────────────────────────────────────────────────────┐
- ┌┤{'':<{indentation_choice_program}}{line_text_choice_program}{'':<{indentation_choice_program}}│
+ ┌┤{'':<{pad}}{line}{'':<{pad}}│
  │└───────────────────────────────────────────────────────────┘
  ├[1] 1010
  ├[2] 2012
  ├[3] УП по очередям
  ├[4] ДСЕ по СЗ и Извещениям
  ├[5] Проблемы и задачи УП и технологии
+ ├[6] Список задач
  ├[365] Загрузка годового отчета
  ├[0] Конец
- └─[Программа №:  """)
-        main_menu = False
-        if choice_programm == '0':
-            print('Нажмите Enter для выхода.')
-            break
-        if choice_programm in ['1', '1010']:
-            choice_programm = 1010
-        elif choice_programm in ['2', '2012']:
-            choice_programm = 2012
-        elif choice_programm in ['3']:
-            choice_programm = 3
-        elif choice_programm in ['4', 'сз']:
-            choice_programm = 4
-        elif choice_programm in ['5', 'жп', 'ЖП', 'журнал проблем']:
-            choice_programm = 5
-        elif choice_programm in ['365', 'годовой отчет', 'годовой отчёт']:
-            choice_programm = 365
-        else:
-            input('Такой программы нет, ошибка.')
-            main_menu = True
-            continue
+ └─[Программа №:  """
 
-    line_text_choice_input_dse = 'Выберите способ ввода ДСЕ: '
-    indentation_choice_input_dse = (61 - len(line_text_choice_input_dse) - 2) / 2
 
-    if not choice_programm in [365, 3, 4, 5]:
-        choice_input_dse = input(f"""
+def input_mode_prompt() -> str:
+    line = 'Выберите способ ввода ДСЕ: '
+    pad = (61 - len(line) - 2) / 2
+    return f"""
   ┌───────────────────────────────────────────────────────────┐
- ┌┤{'':<{indentation_choice_input_dse}}{line_text_choice_input_dse}{'':<{indentation_choice_input_dse}}│
+ ┌┤{'':<{pad}}{line}{'':<{pad}}│
  │└───────────────────────────────────────────────────────────┘
  ├[1] Одно ДСЕ (или несколько через '$')
  ├[2] Прочитать столбец из Excel файла
  ├[0] Назад
- └─[Ввод: """)
-        if choice_input_dse == '0':
-            main_menu = True
-            print('\n')
-            continue
-        if not choice_input_dse in ['1', '2']: continue
-    elif choice_programm in [4, 5]:
-        choice_input_dse = '4'
-    else:
-        choice_input_dse = '3'
+ └─[Ввод: """
 
-    list_no_save_file = [365]
-    save_input = 1
 
-    if choice_input_dse == '1':
-        while True:
-            print("  [1i]┐")
-            print("      ├ Пример : ЛТИЯ.716713.001$ЛТИЯ.712341.004")
-            dse_input = input("      ├ Одно ДСЕ (или несколько через '$'), или 0 для отмены выбора: ")
+# ─── Выбор пользователя ──────────────────────────────────────────────────────
+def choose_program():
+    """Возвращает номер программы, None для выхода или -1 при неверном вводе."""
+    raw = input(main_menu_prompt()).strip()
+    if raw == '0':
+        return None
+    program = PROGRAM_ALIASES.get(raw.lower())
+    if program is None:
+        input('Такой программы нет, ошибка.')
+        return -1
+    return program
 
-            if dse_input == '0':
-                main_menu = True
-                print('\n')
-                break
-            if '$' in dse_input:
-                dse_list = dse_input.split('$')
-            else:
-                dse_list = [dse_input]
-            del dse_input
 
-            for dse in dse_list:
-                if dse == '':
-                    dse_list.remove(dse)
-            del dse
+def choose_input_mode(program: int):
+    """Возвращает режим ('1'..'5'), None для возврата в меню или -1 при ошибке."""
+    if program in (1010, 2012):
+        raw = input(input_mode_prompt()).strip()
+        if raw == '0':
+            return None
+        if raw not in ('1', '2'):
+            return -1
+        return raw
+    if program in (4, 5):
+        return '4'
+    if program == 6:
+        return '5'
+    return '3'
 
-            start_time = time.time()
 
-            if choice_programm in [1010, 2012]:
-                MainLogic().start_generate_report_database_volna(dse_list=dse_list,
-                                                                 user_selected_program=choice_programm,
-                                                                 save_input=int(save_input))
-            elapsed = time.time() - start_time
-            duration = timedelta(seconds=elapsed)
-            if choice_programm in list_no_save_file:
-                print(f'      └[Success] Время выполнения программы: {duration} сек.')
-                continue
-            print(f'      ├[Success] Время выполнения программы: {duration} сек.')
-            if input(r'      └ Открыть excel файл? [y/N]:') in ['y', 'Y']: os.startfile(
-                os.path.join(os.getcwd(), 'result_manager_database_reports.xlsx'))
+# ─── Обработчики режимов ─────────────────────────────────────────────────────
 
-    if choice_input_dse == '2':
-        while True:
-            print(" ┌[2i] Введите путь к файлу, или 0 для отмены выбора: ", end='')
-            path_to_excel_file = input()
-            if '"' in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace('"', '')
-            if "'" in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace("'", '')
-            if path_to_excel_file in ['0', 'выход']:
-                print(f' └[0] Выход')
-                main_menu = True
-                break
-            print(f' └[2i] Открытие файла: {os.path.basename(path_to_excel_file)}')
-            view_file = DataAcquisition(path_to_excel_file)
+def handle_single_dse(program: int) -> str:
+    print("  [1i]┐")
+    print("      ├ Пример : ЛТИЯ.716713.001$ЛТИЯ.712341.004")
+    while True:
+        raw = input("      ├ Одно ДСЕ (или несколько через '$'), или 0 для отмены выбора: ").strip()
+        if raw == '0':
+            return 'menu'
+        dse_list = split_dse_input(raw)
+        run_and_report(
+            lambda dse_list=dse_list: MainLogic().start_generate_report_database_volna(
+                dse_list=dse_list,
+                user_selected_program=program,
+                save_input=1,
+            ),
+            program,
+            indent='      ',
+        )
 
-            list_sheets = view_file.get_list_excel_file()
-            print(''' ┌───────────────────────────┐
+
+def handle_excel_column(program: int) -> str:
+    while True:
+        path = strip_path(input(" ┌[2i] Введите путь к файлу, или 0 для отмены выбора: "))
+        if path in ('0', 'выход'):
+            print(' └[0] Выход')
+            time.sleep(random.randint(5,15)/10)
+            clear_screen()
+            return 'menu'
+
+        print(f' └[2i] Открытие файла: {os.path.basename(path)}')
+        view = DataAcquisition(path)
+
+        sheets = view.get_list_excel_file()
+        print(''' ┌───────────────────────────┐
  │   Выберите лист файла:    │
  └┬──────────────────────────┘''')
-            for idx_list in range(len(list_sheets)):
-                print(f'  ├─[{idx_list}] {list_sheets[idx_list]}')
+        for i, sheet in enumerate(sheets):
+            print(f'  ├─[{i}] {sheet}')
+        sheet_name = sheets[int(input('  └┬[Ввод: '))]
 
-            choice_name_sheet = input('  └┬[Ввод: ')
-            list_name_headers = view_file.get_headers(name_list=list_sheets[int(choice_name_sheet)])
+        headers = view.get_headers(name_list=sheet_name)
+        for i, header in enumerate(headers, 1):
+            print(f'   ├[{i}] {header}')
+        column_index = int(input('   ├[Ввод: '))
+        header_name = headers[column_index - 1]
+        print(f'{header_name}: ', end='')
 
-            for idx_list in range(1, len(list_name_headers) + 1):
-                print(f'   ├[{idx_list}] {list_name_headers[idx_list - 1]}')
+        data = ReaderExcelColumn(
+            path_to_excel_file=path,
+            name_sheet=sheet_name,
+        ).get_data_column([column_index])
+        dse_list = list(dict.fromkeys(data.get(header_name, [])))
+        print(len(dse_list))
 
-            choice_column = int(input('   ├[Ввод: '))
-            print(list_name_headers[choice_column - 1], end=': ')
+        run_and_report(
+            lambda dse_list=dse_list: MainLogic().start_generate_report_database_volna(
+                dse_list=dse_list,
+                user_selected_program=program,
+                save_input=1,
+            ),
+            program,
+            indent='   ',
+        )
+        return 'mode'
 
-            data_excel = ReaderExcelColumn(
-                path_to_excel_file=path_to_excel_file
-                , name_sheet=list_sheets[int(choice_name_sheet)]
-            ).get_data_column([choice_column])
 
-            dse_list = list(dict.fromkeys(data_excel.get(list_name_headers[choice_column - 1])))
-            print(len(dse_list))
-            start_time = time.time()
 
-            if choice_input_dse in [2012]:
-                MainLogic().start_generate_report_database_volna(dse_list=dse_list,
-                                                                 user_selected_program=choice_programm,
-                                                                 save_input=int(save_input))
+def handle_file_program(program: int) -> str:
+    while True:
+        path = strip_path(input(" ┌[3i] Введите путь к файлу, или 0 для отмены выбора: "))
+        if path in ('0', 'выход'):
+            print(' └[0] Выход')
+            time.sleep(random.randint(5, 15) / 10)
+            clear_screen()
+            return 'menu'
 
-            elapsed = time.time() - start_time
-            duration = timedelta(seconds=elapsed)
-            if choice_programm in list_no_save_file:
-                print(f'   └[Success] Время выполнения программы: {duration} сек.')
-                continue
-            print(f'   ├[Success] Время выполнения программы: {duration} сек.')
-            if input(r'   └ Открыть excel файл? [y/N]:') in ['y', 'Y']: os.startfile(
-                os.path.join(os.getcwd(), 'result_manager_database_reports.xlsx'))
+        print(f' └┬[3i] Запуск программы: [{program}]')
+        if program in (3, 365):
+            run_and_report(
+                lambda path=path: MainLogic.start_copy_report(
+                    path_to_excel_file=path,
+                    user_selected_program=program,
+                ),
+                program,
+                indent='  ',
+            )
+
+
+def handle_semi_automatic(program: int) -> str:
+    while True:
+        choice = input('''\n  ┌[ Источник ссылки:
+  ├[1] Ввести другую
+  ├[2] Использовать сохранённую
+  ├[0] Назад
+  └┬[Ввод: ''').strip()
+
+        if '1' == choice:
+            path = strip_path(input(f"   ├─[{program}i][1] Введите путь к файлу, или 0 для отмены выбора: "))
+            if path in ('0', 'выход'):
+                print('   └[0] Выход')
+                time.sleep(random.randint(5, 15) / 10)
+                clear_screen()
+                return 'menu'
+        elif '2' == choice:
+            path = DEFAULT_REPORT_PATHS[program]
+        else:
+            print('   └[0] Выход')
+            time.sleep(random.randint(5, 15) / 10)
+            clear_screen()
+            return 'menu'
+
+        print(f'   └┬[{program}i] Запуск программы: [{program}]')
+        run_and_report(
+            lambda path=path: MainLogic().start_semi_automatic_update_report(
+                path_to_excel_file=path,
+                user_selected_program=program,
+            ),
+            program,
+            indent='   ',
+        )
+
+
+def handle_task_list(program: int) -> str:
+    while True:
+        choice = input('''┌[ Источник ссылки:
+├[1] По годовому отчёту
+├[2] По списку изделий
+├[0] Назад
+└┬[Ввод: ''').strip()
+
+        if choice == '0':
+            return 'menu'
+
+        if choice == '1':
+            logger.debug('Получение данных из таблицы годового отчета')
+            from scr.database_assets.handling_database.handler_annual_plan import SQLiteDatabaseAnnualPlan
+            print(' ├─ Получение данных')
+
+            rows = SQLiteDatabaseAnnualPlan().get_all_values_by_column(column_name='DrawNoStr')
+            list_dse = sorted({dse['DrawNoStr'] for dse in rows})
+            logger.debug(f'Данные получены, всего {len(list_dse)} дсе')
+
+            logger.debug('Начало обработки.')
+            from scr.handler.llist_tasks import HandlerListTasks
+            HandlerListTasks().mai  n(list_dse=list_dse)
+            logger.debug('Обработка окончена')
+            continue
+
+        if choice == '2':
+            # FIXME: обработка «По списку изделий» — отсутствует в исходном файле
+            continue
+
+
+MODE_HANDLERS = {
+    '1': handle_single_dse,
+    '2': handle_excel_column,
+    '3': handle_file_program,
+    '4': handle_semi_automatic,
+    '5': handle_task_list,
+}
+
+
+def main() -> None:
+    while True:
+        program = choose_program()
+        if program is None:
+            print('Нажмите Enter для выхода.')
             break
+        if program == -1:
+            continue
 
-    if choice_input_dse == '3':
         while True:
+            mode = choose_input_mode(program)
+            if mode is None:
+                clear_screen()
+                break
+            if mode == -1:
+                continue
 
-            print(" ┌─[3i] Введите путь к файлу, или 0 для отмены выбора: ", end='')
-            path_to_excel_file = input()
-            if path_to_excel_file in ['0', 'выход']:
-                print(f' └[0] Выход')
-                main_menu = True
-
+            if MODE_HANDLERS[mode](program) == 'menu':
                 break
 
-            if '"' in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace('"', '')
-            if "'" in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace("'", '')
-            print(f' └┬[3i] Запуск программы: [{choice_programm}]')
 
-            start_time = time.time()
+if __name__ == '__main__':
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        encoding="utf-8"
+    )
 
-            if choice_programm == 365: MainLogic.start_copy_report(path_to_excel_file=path_to_excel_file,
-                                                                   user_selected_program=choice_programm)
-            if choice_programm == 3: MainLogic.start_copy_report(path_to_excel_file=path_to_excel_file,
-                                                                 user_selected_program=choice_programm)
-
-            elapsed = time.time() - start_time
-            duration = timedelta(seconds=elapsed)
-            if choice_programm in list_no_save_file:
-                print(f'  └[Success] Время выполнения программы: {duration} сек.')
-                continue
-            print(f'  ├[Success] Время выполнения программы: {duration} сек.')
-            if input(r'  └ Открыть excel файл? [y/N]:') in ['y', 'Y']: os.startfile(
-                os.path.join(os.getcwd(), 'result_manager_database_reports.xlsx'))
-
-        continue
-
-    if choice_input_dse == '4':
-        while True:
-            if '1' in input('''  ┌[4] Источник ссылки:
-  ├[1] Ввести другую
-  ├[0] Использовать сохранённую
-  └┬[Ввод: '''):
-
-                print(f"   ├─[{choice_programm}i][1] Введите путь к файлу, или 0 для отмены выбора: ", end='')
-                path_to_excel_file = input()
-                if path_to_excel_file in ['0', 'выход']:
-                    print(f'   ├[0] Выход')
-                    main_menu = True
-                    break
-                if '"' in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace('"', '')
-                if "'" in path_to_excel_file: path_to_excel_file = path_to_excel_file.replace("'", '')
-            else:
-                path_to_excel_file = None
-
-            print(f'   └┬[{choice_programm}i] Запуск программы: [{choice_programm}]')
-
-            start_time = time.time()
-
-            if choice_programm == 4:
-                if path_to_excel_file is None:
-                    path_to_excel_file = r"Y:\Служба Главного инженера\ОГТ\ЧПУ\ДСЕ по СЗ и Извещениям.xlsx"
-                MainLogic().start_semi_automatic_update_report(
-                    path_to_excel_file=path_to_excel_file
-                    , user_selected_program=choice_programm
-                )
-            if choice_programm == 5:
-                if path_to_excel_file is None:
-                    path_to_excel_file = r"Y:\Производство\цех 100\ЧПУ 11403\Проблемы и задачи УП и технологии.xlsx"
-                MainLogic().start_semi_automatic_update_report(
-                    path_to_excel_file=path_to_excel_file
-                    , user_selected_program=choice_programm
-                )
-
-            elapsed = time.time() - start_time
-            duration = timedelta(seconds=elapsed)
-            if choice_programm in list_no_save_file:
-                print(f'   └[Success] Время выполнения программы: {duration} сек.')
-                continue
-            print(f'   ├[Success] Время выполнения программы: {duration} сек.')
-            if input(r'   └ Открыть excel файл? [y/N]:') in ['y', 'Y']: os.startfile(
-                os.path.join(os.getcwd(), 'result_manager_database_reports.xlsx'))
-
-        continue
+    main()

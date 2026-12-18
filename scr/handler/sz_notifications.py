@@ -58,11 +58,9 @@ class HandlerSzNotifications:
         db.replace_all_notifications(batch)
 
     def run(self, *args):
-        print('ДСЕ по СЗ')
         path_to_file = r"Y:\Служба Главного инженера\ОГТ\ЧПУ\ДСЕ по СЗ и Извещениям.xlsx"
         self.read_file(path_to_file)
         self.save_database()
-        print('Готово')
 
     def main(self, path_to_file):
         self.read_file(path_to_file)

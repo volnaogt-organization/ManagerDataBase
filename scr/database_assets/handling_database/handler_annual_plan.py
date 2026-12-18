@@ -80,6 +80,11 @@ class SQLiteDatabaseAnnualPlan:
         query = f"DELETE FROM {self.data_base.table_name} WHERE DateStart = ?"
         self.data_base.execute_query(query, (name_import,))
 
+    def get_all_values_by_column(self, column_name: str):
+        """Возвращает все значения указанного столбца."""
+        query = f"SELECT {column_name} FROM {self.data_base.table_name}"
+        return self.data_base.execute_query(query)
+
     def delete_all(self):
         """Удаляет все записи из таблицы."""
         query = f"DELETE FROM {self.data_base.table_name}"

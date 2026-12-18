@@ -80,13 +80,11 @@ class HandlerLogProblemsEnterprise:
 
     def run(self, *args):
         st_time = time.time()
-        print('Проблемы и задачи УП')
         path_to_file = r"Y:\Производство\цех 100\ЧПУ 11403\Проблемы и задачи УП и технологии.xlsx"
         self.read_file(path_to_file=path_to_file)
         self.save_database()
         elapsed = time.time() - st_time
         duration = timedelta(seconds=elapsed)
-        print('Готово')
 
         return f''
 

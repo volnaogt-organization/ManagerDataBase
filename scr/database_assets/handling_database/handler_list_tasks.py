@@ -9,7 +9,9 @@ LIST_TASKS_SCHEMA = {
 
     'DrawNoStr': 'TEXT',
     'ShortName': 'TEXT',
+    'ProductProg': 'TEXT',
 
+    'WorkCenter2012': 'TEXT',
     'WorkCenter': 'TEXT',
     'Comments': 'TEXT',
     'CompletionDate': 'TEXT',

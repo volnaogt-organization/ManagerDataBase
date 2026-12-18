@@ -101,7 +101,7 @@ class Header2012:
                 raise error_save
                 # print('assets_2012:',error_save)
 
-        return data_save
+        return self.list_data_from_database
 
     def main(self, name_dse,row_index_list_dse=''):
         self.row_index_list_dse = row_index_list_dse

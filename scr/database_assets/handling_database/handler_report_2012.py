@@ -68,9 +68,12 @@ class SQLiteDatabaseReport2012:
 
         return result
 
-    def get_program_data(self, draw_no_str: str) -> List[Dict[str, Any]]:
+    def get_program_data_draw_no_str(self, draw_no_str: str) -> List[Dict[str, Any]]:
         """Получить данные по конкретному DrawNoStr."""
         return self.data_base.get_by_field('DrawNoStr', draw_no_str)
+    def get_program_data_pdraw_no_str(self, draw_no_str: str) -> List[Dict[str, Any]]:
+        """Получить данные по конкретному DrawNoStr."""
+        return self.data_base.get_by_field('PDrawNoStr', draw_no_str)
 
     def set_program_db(self, **kwargs):
         """
