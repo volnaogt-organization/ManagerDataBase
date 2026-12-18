@@ -3,16 +3,20 @@ import time
 import random
 import logging
 
-from datetime import timedelta
+from datetime import timedelta, datetime
 from pathlib import Path
 
 from scr.manager_database import MainLogic
 from scr.handler.handlers_excel.handler_reader_excel import DataAcquisition, ReaderExcelColumn
 
+
 # ─── Константы ───────────────────────────────────────────────────────────────
 logger = logging.getLogger(__name__)
 
-RESULT_REPORT_PATH = Path.cwd() / 'result_manager_database_reports.xlsx'
+PROJECT_ROOT = Path(__file__).resolve().parent.parent  # ...\ManagerDataBase
+
+RESULT_REPORT_PATH = PROJECT_ROOT / 'result_manager_database_reports.xlsx'
+RESULT_LIST_TASKS_PATH = PROJECT_ROOT / 'result_manager_database_list_tasks.xlsx'
 
 PROGRAMS_NO_SAVE = {365, 4}
 
@@ -47,10 +51,39 @@ def split_dse_input(raw: str) -> list[str]:
     return [part.strip() for part in raw.split('$') if part.strip()]
 
 
-def ask_open_excel(indent: str = '   ') -> None:
+def save_list_tasks(data, save_path: Path = RESULT_LIST_TASKS_PATH,
+                    sheet_name: str | None = None) -> bool:
+    """
+    Сохраняет результат HandlerListTasks в xlsx через штатный ExcelDataInserter.
+    Возвращает True, если данные были записаны, иначе False.
+    """
+    if not data:
+        logger.warning('~HandlerListTasks вернул пустой результат — сохранять нечего')
+        return False
+
+    from scr.excel_assets.enters.excel_enter import ExcelDataInserter
+
+    if sheet_name is None:
+        sheet_name = f'tasks date-{datetime.now().strftime("%d.%m.%Y")}'
+
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+
+    writer = ExcelDataInserter(file_path=str(save_path))
+    writer.insert_data(data={'':data}, sheet_name=sheet_name)
+
+    logger.debug(f'~Список задач сохранён: {save_path} (лист "{sheet_name}")')
+    return True
+
+
+def ask_open_excel(indent: str = '   ', save_path: str = RESULT_REPORT_PATH) -> None:
     answer = input(f'{indent}└ Открыть excel файл? [y/N]: ').strip().lower()
     if answer in ('y', 'yes'):
-        os.startfile(RESULT_REPORT_PATH)
+        if not os.path.exists(save_path):
+            print(f'{indent}├[!] Файл не найден: {save_path}')
+            print(f'{indent}└[!] Возможно, обработчик вернул пустой результат.')
+            return
+        os.startfile(save_path)
 
 
 def report_duration(duration: timedelta, no_save: bool, indent: str = '   ') -> None:
@@ -58,7 +91,8 @@ def report_duration(duration: timedelta, no_save: bool, indent: str = '   ') -> 
     print(f'{indent}{bullet}[Success] Время выполнения программы: {duration} сек.')
 
 
-def run_and_report(action, program: int, indent: str = '   ') -> None:
+def run_and_report(action, program: int, indent: str = '   ',
+                   save_path: str = RESULT_REPORT_PATH) -> None:
     """Выполняет действие, замеряет время, печатает отчёт и предлагает открыть файл."""
     start = time.time()
     action()
@@ -66,7 +100,7 @@ def run_and_report(action, program: int, indent: str = '   ') -> None:
     no_save = program in PROGRAMS_NO_SAVE
     report_duration(duration, no_save, indent)
     if not no_save:
-        ask_open_excel(indent)
+        ask_open_excel(indent, save_path=save_path)
 
 
 # ─── Промпты ─────────────────────────────────────────────────────────────────
@@ -267,6 +301,7 @@ def handle_task_list(program: int) -> str:
             clear_screen()
             return 'menu'
 
+        # ── Вариант 1: данные из годового отчёта ─────────────────────────────
         if choice == '1':
             logger.debug('~Получение данных из таблицы годового отчета')
             from scr.database_assets.handling_database.handler_annual_plan import SQLiteDatabaseAnnualPlan
@@ -276,14 +311,25 @@ def handle_task_list(program: int) -> str:
             list_dse = sorted({dse['DrawNoStr'] for dse in rows})
             logger.debug(f'~Данные получены, всего {len(list_dse)} дсе')
 
-            logger.debug('~Начало обработки.')
             from scr.handler.llist_tasks import HandlerListTasks
-            HandlerListTasks().main(list_dse=list_dse)
-            logger.debug('~Обработка окончена')
+
+            def action_annual(list_dse=list_dse):
+                logger.debug('~Начало обработки (годовой отчёт).')
+                data = HandlerListTasks().main(list_dse=list_dse)
+                if not save_list_tasks(data, RESULT_LIST_TASKS_PATH):
+                    print('   ├[!] Результат пустой — файл не создан')
+                logger.debug('~Обработка окончена.')
+
+            run_and_report(
+                action_annual,
+                program=6,
+                indent='',
+                save_path=RESULT_LIST_TASKS_PATH,
+            )
             continue
 
+        # ── Вариант 2: ручной ввод ДСЕ ───────────────────────────────────────
         if choice == '2':
-
             print("  [6i]┐")
             print("      ├ Пример : ЛТИЯ.716713.001$ЛТИЯ.712341.004")
 
@@ -293,13 +339,27 @@ def handle_task_list(program: int) -> str:
                 clear_screen()
                 return 'menu'
             dse_list = split_dse_input(raw)
-            if len(dse_list) > 0:
-                from scr.handler.llist_tasks import HandlerListTasks
-                logger.debug('~Запуск метода обработки. \n~Передача данных в обрабоотчик списка задач')
-                HandlerListTasks().main(list_dse=dse_list)
-                logger.debug('~Обработка окончена. \n~Выход из обработчика')
 
-            time.sleep(random.randint(5, 15) / 10)
+            if dse_list:
+                from scr.handler.llist_tasks import HandlerListTasks
+                logger.debug('~Запуск метода обработки. Передача данных в обработчик списка задач')
+
+                def action_manual(dse_list=dse_list):
+                    logger.debug(f'~Запуск обработки для {len(dse_list)} DSE...')
+                    data = HandlerListTasks().main(list_dse=dse_list)
+                    if not save_list_tasks(data, RESULT_LIST_TASKS_PATH):
+                        print('   ├[!] Результат пустой — файл не создан')
+                    logger.debug('~Обработка окончена.')
+
+                run_and_report(
+                    action_manual,
+                    program=6,
+                    indent='',
+                    save_path=RESULT_LIST_TASKS_PATH,
+                )
+
+            input('Нажмите Enter, для продолжения')
+            time.sleep(random.randint(0, 10) / 10)
             clear_screen()
             continue
 

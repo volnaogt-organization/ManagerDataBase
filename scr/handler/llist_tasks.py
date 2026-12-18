@@ -22,6 +22,7 @@ class HandlerListTasks:
         self.max_workers = 6
         self.data: Dict[str, Any] = {}
         self.save_data: Dict[str, Any] = {}
+        self.return_data: Dict[int, dict]={}
         self.debug_mode = debug_mode
 
     def _process_single_dse(self, dse: str) -> Tuple[str, Dict[str, List[dict]]]:
@@ -123,6 +124,9 @@ class HandlerListTasks:
                         'PShortName': p_short_name,
                         'DrawNoStr': draw_no,
                         'ShortName': short_name,
+                        'WorkCenter2012':'',
+                        'WorkCenter':''
+
                     }
 
                     if data_source == '2012':
@@ -155,6 +159,7 @@ class HandlerListTasks:
                         continue  # Пропускаем неизвестные источники
 
                     db_handler.set_program_db(**db_record)
+                    self.return_data[len(self.return_data)]=db_record
 
     def main(self, list_dse: List[str]):
         """Главный метод запуска."""
@@ -179,10 +184,13 @@ class HandlerListTasks:
 
         # 2. Основная обработка данных 2012 и сохранение в БД
         # (Метод _run_2012_for_list внутри себя уже создает свой ThreadPoolExecutor)
-        logger.debug("Начало обработки данных 2012 и сохранения в БД...")
+        logger.debug("Начало обработки данных 2012")
         self._run_2012_for_list(list_dse)
+        logger.debug('Сохранение в бд')
         self._save_in_database()
         logger.debug("Обработка и сохранение завершены.")
+
+        return self.return_data.copy()
 
 
 if __name__ == '__main__':
