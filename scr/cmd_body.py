@@ -9,13 +9,12 @@ from pathlib import Path
 from scr.manager_database import MainLogic
 from scr.handler.handlers_excel.handler_reader_excel import DataAcquisition, ReaderExcelColumn
 
-
 # ─── Константы ───────────────────────────────────────────────────────────────
 logger = logging.getLogger(__name__)
 
 RESULT_REPORT_PATH = Path.cwd() / 'result_manager_database_reports.xlsx'
 
-PROGRAMS_NO_SAVE = {365,4}
+PROGRAMS_NO_SAVE = {365, 4}
 
 PROGRAM_ALIASES = {
     '1': 1010, '1010': 1010,
@@ -159,7 +158,7 @@ def handle_excel_column(program: int) -> str:
         path = strip_path(input(" ┌[2i] Введите путь к файлу, или 0 для отмены выбора: "))
         if path in ('0', 'выход'):
             print(' └[0] Выход')
-            time.sleep(random.randint(5,15)/10)
+            time.sleep(random.randint(5, 15) / 10)
             clear_screen()
             return 'menu'
 
@@ -198,7 +197,6 @@ def handle_excel_column(program: int) -> str:
             indent='   ',
         )
         return 'mode'
-
 
 
 def handle_file_program(program: int) -> str:
@@ -265,25 +263,44 @@ def handle_task_list(program: int) -> str:
 └┬[Ввод: ''').strip()
 
         if choice == '0':
+            time.sleep(random.randint(5, 15) / 10)
+            clear_screen()
             return 'menu'
 
         if choice == '1':
-            logger.debug('Получение данных из таблицы годового отчета')
+            logger.debug('~Получение данных из таблицы годового отчета')
             from scr.database_assets.handling_database.handler_annual_plan import SQLiteDatabaseAnnualPlan
             print(' ├─ Получение данных')
 
             rows = SQLiteDatabaseAnnualPlan().get_all_values_by_column(column_name='DrawNoStr')
             list_dse = sorted({dse['DrawNoStr'] for dse in rows})
-            logger.debug(f'Данные получены, всего {len(list_dse)} дсе')
+            logger.debug(f'~Данные получены, всего {len(list_dse)} дсе')
 
-            logger.debug('Начало обработки.')
+            logger.debug('~Начало обработки.')
             from scr.handler.llist_tasks import HandlerListTasks
-            HandlerListTasks().mai  n(list_dse=list_dse)
-            logger.debug('Обработка окончена')
+            HandlerListTasks().main(list_dse=list_dse)
+            logger.debug('~Обработка окончена')
             continue
 
         if choice == '2':
-            # FIXME: обработка «По списку изделий» — отсутствует в исходном файле
+
+            print("  [6i]┐")
+            print("      ├ Пример : ЛТИЯ.716713.001$ЛТИЯ.712341.004")
+
+            raw = input("      ├ Одно ДСЕ (или несколько через '$'), или 0 для отмены выбора: ").strip()
+            if raw == '0':
+                time.sleep(random.randint(5, 15) / 10)
+                clear_screen()
+                return 'menu'
+            dse_list = split_dse_input(raw)
+            if len(dse_list) > 0:
+                from scr.handler.llist_tasks import HandlerListTasks
+                logger.debug('~Запуск метода обработки. \n~Передача данных в обрабоотчик списка задач')
+                HandlerListTasks().main(list_dse=dse_list)
+                logger.debug('~Обработка окончена. \n~Выход из обработчика')
+
+            time.sleep(random.randint(5, 15) / 10)
+            clear_screen()
             continue
 
 
@@ -319,7 +336,7 @@ def main() -> None:
 
 if __name__ == '__main__':
     logging.basicConfig(
-        level=logging.INFO,
+        level=logging.DEBUG,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
         encoding="utf-8"

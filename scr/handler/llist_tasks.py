@@ -1,18 +1,18 @@
 import logging
-import concurrent.futures
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Dict, List, Any, Tuple
-
 import pandas as pd
+import concurrent.futures
+
+from typing import Dict, List, Any, Tuple
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from scr.handler.handlers_db.assets_2012 import Header2012
 from scr.handler.sz_notifications import HandlerSzNotifications
 from scr.handler.log_problems_of_enterprise import HandlerLogProblemsEnterprise
 
-from scr.database_assets.handling_database.handler_sz_notifications import SQLiteDatabaseSzNotifications
-from scr.database_assets.handling_database.handler_log_problems_of_enterprise import SQLiteDatabaseLogProblemsEnterprise
 from scr.database_assets.handling_database.handler_list_tasks import SQLiteDatabaseListTasks
 from scr.database_assets.handling_database.handler_report_2012 import SQLiteDatabaseReport2012
+from scr.database_assets.handling_database.handler_sz_notifications import SQLiteDatabaseSzNotifications
+from scr.database_assets.handling_database.handler_log_problems_of_enterprise import SQLiteDatabaseLogProblemsEnterprise
 
 logger = logging.getLogger(__name__)
 
@@ -39,32 +39,26 @@ class HandlerListTasks:
             if not draw_no:
                 continue
 
-            # Инициализируем список для хранения всех записей по этому DrawNoStr
             if draw_no not in save_data:
                 save_data[draw_no] = []
 
-            # БЕЗОПАСНАЯ проверка ProductProg (избегает KeyError)
             product_prog = row.get('ProductProg')
 
-            # ИСПРАВЛЕНО: Если значение ЕСТЬ и оно НЕ является пустым (NaN), то пропускаем эту строку
             if product_prog is not None and not pd.isna(product_prog):
                 continue
 
-            # 1. Добавляем данные 2012
-            row_2012 = dict(row)  # Гарантируем, что это изменяемый словарь
+            row_2012 = dict(row)
             row_2012['DataSource'] = '2012'
             save_data[draw_no].append(row_2012)
 
-            # 2. Добавляем данные SZ (с кэшированием)
             if draw_no not in sz_cache:
                 sz_cache[draw_no] = SQLiteDatabaseSzNotifications().get_program_data_DrawNoStr(draw_no)
 
             for row_sz in sz_cache[draw_no]:
-                row_sz_dict = dict(row_sz)  # Защита от sqlite3.Row или pandas.Series
+                row_sz_dict = dict(row_sz)
                 row_sz_dict['DataSource'] = 'SZ'
                 save_data[draw_no].append(row_sz_dict)
 
-            # 3. Добавляем данные JP (с кэшированием)
             if draw_no not in jp_cache:
                 jp_cache[draw_no] = SQLiteDatabaseLogProblemsEnterprise().get_program_data_DrawNoStr(draw_no)
 
@@ -99,10 +93,10 @@ class HandlerListTasks:
         self.save_data = save_data
         return save_data
 
-    def _save_in_database(self, save_data: Dict[str, Dict[str, List[dict]]] = None):
+    def _save_in_database(self):
         """Сохраняет собранные данные в итоговую БД."""
-        if not save_data:
-            save_data = self.save_data
+
+        save_data = self.save_data.copy()
 
         if not save_data:
             logger.info("Нет данных для сохранения в БД.")
@@ -120,12 +114,10 @@ class HandlerListTasks:
                 for row in rows_list:
                     data_source = str(row.get('DataSource', '')).upper()
 
-                    # Если это исходная запись 2012, обновляем имена для последующих записей
                     if data_source == '2012':
                         p_short_name = row.get('PShortName', '')
                         short_name = row.get('ShortName', '')
 
-                    # Формируем базовую запись
                     db_record = {
                         'PDrawNoStr': dse_name,
                         'PShortName': p_short_name,
@@ -133,7 +125,6 @@ class HandlerListTasks:
                         'ShortName': short_name,
                     }
 
-                    # Дополняем запись в зависимости от источника
                     if data_source == '2012':
                         db_record.update({
                             'WorkCenter2012': row.get('TeamNo'),
@@ -163,12 +154,11 @@ class HandlerListTasks:
                     else:
                         continue  # Пропускаем неизвестные источники
 
-                    # Сохраняем в БД
                     db_handler.set_program_db(**db_record)
 
     def main(self, list_dse: List[str]):
         """Главный метод запуска."""
-        logger.info(f"Запуск обработки для {len(list_dse)} DSE...")
+        logger.debug(f"Запуск обработки для {len(list_dse)} DSE...")
 
         # 1. Предварительная обработка внешними хендлерами (у них есть метод .run)
         workers = [HandlerSzNotifications(), HandlerLogProblemsEnterprise()]
@@ -196,7 +186,6 @@ class HandlerListTasks:
 
 
 if __name__ == '__main__':
-    # Базовая настройка логирования для запуска из консоли
     logging.basicConfig(
         level=logging.DEBUG,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
