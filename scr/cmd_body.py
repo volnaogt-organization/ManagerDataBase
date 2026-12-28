@@ -13,7 +13,7 @@ from scr.handler.handlers_excel.handler_reader_excel import DataAcquisition, Rea
 # ─── Константы ───────────────────────────────────────────────────────────────
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent  # ...\ManagerDataBase
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 RESULT_REPORT_PATH = PROJECT_ROOT / 'result_manager_database_reports.xlsx'
 RESULT_LIST_TASKS_PATH = PROJECT_ROOT / 'result_manager_database_list_tasks.xlsx'

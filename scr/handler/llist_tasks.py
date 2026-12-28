@@ -45,12 +45,12 @@ class HandlerListTasks:
 
             product_prog = row.get('ProductProg')
 
-            if product_prog is not None and not pd.isna(product_prog):
-                continue
+            if not pd.isna(product_prog):
+                row_2012 = dict(row)
+                row_2012['DataSource'] = '2012'
+                save_data[draw_no].append(row_2012)
 
-            row_2012 = dict(row)
-            row_2012['DataSource'] = '2012'
-            save_data[draw_no].append(row_2012)
+
 
             if draw_no not in sz_cache:
                 sz_cache[draw_no] = SQLiteDatabaseSzNotifications().get_program_data_DrawNoStr(draw_no)
@@ -75,13 +75,11 @@ class HandlerListTasks:
         save_data = {}
 
         with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-            # Создаем задачи
             futures = {
                 executor.submit(self._process_single_dse, dse): dse
                 for dse in list_dse
             }
 
-            # Собираем результаты
             for future in as_completed(futures):
                 dse = futures[future]
                 try:
@@ -132,7 +130,7 @@ class HandlerListTasks:
                     if data_source == '2012':
                         db_record.update({
                             'WorkCenter2012': row.get('TeamNo'),
-                            # 'WorkCenter': row.get('TeamNo'),
+                            'WorkCenter': row.get('TeamNo'),
                             'ProductProg': row.get('ProductProg'),
                             'Comments': None,
                             'CompletionDate': None,
@@ -146,6 +144,9 @@ class HandlerListTasks:
                             'CompletionDate': row.get('Completed'),
                             'DataSource': 'SZ',
                             'PDrawNoStrDrawNoStrDataSource': f'{dse_name}/{draw_no}/{row.get('WorkCenter')}/SZ'
+
+                            ,'WorkCenter2012':None
+                            ,'ProductProg':None
                         })
                     elif data_source == 'JP':
                         db_record.update({
@@ -159,7 +160,17 @@ class HandlerListTasks:
                         continue  # Пропускаем неизвестные источники
 
                     db_handler.set_program_db(**db_record)
-                    self.return_data[len(self.return_data)]=db_record
+                    excel_data_save = {
+                        'ДСЕ Изделия':dse_name
+                        ,'ДСЕ Имя Изделия':p_short_name
+                        ,'ДСЕ Детали':draw_no
+                        ,'ДСЕ Имя Детали':short_name
+                        ,'РЦ':db_record.get('WorkCenter')
+                        ,'Примечание':db_record.get('Comments')
+                        ,'Дата СЗ':db_record.get('CompletionDate')
+                        ,'Отчет':db_record.get('DataSource')
+                    }
+                    self.return_data[len(self.return_data)]=excel_data_save
 
     def main(self, list_dse: List[str]):
         """Главный метод запуска."""
