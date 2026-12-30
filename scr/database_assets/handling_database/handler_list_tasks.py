@@ -17,6 +17,10 @@ LIST_TASKS_SCHEMA = {
     'CompletionDate': 'TEXT',
     'DataSource': 'TEXT',
 
+    'Execution': 'TEXT',
+    'Closed': 'TEXT',
+    'DateLetter': 'TEXT',
+
     'PDrawNoStrDrawNoStrDataSource': 'TEXT',
 
 }
@@ -83,6 +87,31 @@ class SQLiteDatabaseListTasks:
                     data[col] = old[col]
 
         self.data_base.upsert(data)
+
+    def upsert_many(self, rows: List[Dict[str, Any]]) -> None:
+        """Пакетная вставка/обновление: один SELECT на все ключи + один батч."""
+        if not rows:
+            return
+
+        keys = [r['PDrawNoStrDrawNoStrDataSource'] for r in rows]
+        placeholders = ','.join('?' * len(keys))
+        query = (f"SELECT * FROM {self.data_base.table_name} "
+                 f"WHERE PDrawNoStrDrawNoStrDataSource IN ({placeholders})")
+        existing = {
+            r['PDrawNoStrDrawNoStrDataSource']: r
+            for r in self.data_base.execute_query(query, keys)
+        }
+
+        merged = []
+        for row in rows:
+            key = row['PDrawNoStrDrawNoStrDataSource']
+            old = existing.get(key)
+            if old:
+                merged.append({col: row.get(col) or old[col] for col in LIST_TASKS_COLUMNS})
+            else:
+                merged.append({col: row.get(col, '') for col in LIST_TASKS_COLUMNS})
+
+        self.data_base.upsert_many(merged)  # или executemany в одной транзакции
 
     def delete_by_name_import(self, name_import: str):
         """Удаляет все записи с указанным DateStart."""

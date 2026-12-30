@@ -65,7 +65,7 @@ class ExcelDataInserter:
             cell.font = Font(color="f2ecde")
 
         try:
-            ws.auto_filter.ref = f"A1:{get_column_letter(len(header_filter))}1"
+            ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}1"
         except:
             ws.auto_filter.ref = f"A1:Z1"
 

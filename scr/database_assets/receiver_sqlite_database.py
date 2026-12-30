@@ -129,6 +129,30 @@ class SQLiteManager:
             with self.conn:
                 self.conn.executemany(sql, params_list)
 
+    def upsert_many(self, rows: List[Dict[str, Any]]):
+        """Пакетный UPSERT: один prepared statement + один commit."""
+        if not rows:
+            return
+
+        insert_cols = [k for k in self.schema.keys()
+                       if 'AUTOINCREMENT' not in self.schema[k].upper() or k in rows[0]]
+
+        col_names = ', '.join(insert_cols)
+        placeholders = ', '.join(['?'] * len(insert_cols))
+
+        update_cols = [k for k in insert_cols if k not in self.unique_keys]
+        update_set = ', '.join([f"{k}=excluded.{k}" for k in update_cols])
+
+        query = f"""
+            INSERT INTO {self.table_name} ({col_names}) VALUES ({placeholders})
+            ON CONFLICT({', '.join(self.unique_keys)}) DO UPDATE SET {update_set}
+        """
+        values = [tuple(row.get(c) for c in insert_cols) for row in rows]
+
+        with self._lock:
+            with self.conn:
+                self.conn.executemany(query, values)
+
     def close(self):
         with self._lock:
             self.conn.close()

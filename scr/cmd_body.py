@@ -77,8 +77,8 @@ def save_list_tasks(data, save_path: Path = RESULT_LIST_TASKS_PATH,
 
 
 def ask_open_excel(indent: str = '   ', save_path: str = RESULT_REPORT_PATH) -> None:
-    answer = input(f'{indent}└ Открыть excel файл? [y/N]: ').strip().lower()
-    if answer in ('y', 'yes'):
+    answer = input(f'{indent}└ Открыть excel файл? [y/N][д/Н]: ').strip().lower()
+    if answer in ('y','Y', 'yes','д','Д'):
         if not os.path.exists(save_path):
             print(f'{indent}├[!] Файл не найден: {save_path}')
             print(f'{indent}└[!] Возможно, обработчик вернул пустой результат.')
@@ -294,7 +294,7 @@ def handle_task_list(program: int) -> str:
 ├[1] По годовому отчёту
 ├[2] По списку изделий
 ├[0] Назад
-└┬[Ввод: ''').strip()
+└─[Ввод: ''').strip()
 
         if choice == '0':
             time.sleep(random.randint(5, 15) / 10)
@@ -323,7 +323,7 @@ def handle_task_list(program: int) -> str:
             run_and_report(
                 action_annual,
                 program=6,
-                indent='',
+                indent='      ',
                 save_path=RESULT_LIST_TASKS_PATH,
             )
             continue
@@ -354,13 +354,21 @@ def handle_task_list(program: int) -> str:
                 run_and_report(
                     action_manual,
                     program=6,
-                    indent='',
+                    indent='      ',
                     save_path=RESULT_LIST_TASKS_PATH,
                 )
 
             input('Нажмите Enter, для продолжения')
             time.sleep(random.randint(0, 10) / 10)
             clear_screen()
+
+            line = 'Список Задач'
+            pad = (61 - len(line) - 2) / 2
+            print(f"""
+┌───────────────────────────────────────────────────────────┐
+│{'':<{pad}}{line}{'':<{pad}}│
+└───────────────────────────────────────────────────────────┘
+""")
             continue
 
 
@@ -396,7 +404,7 @@ def main() -> None:
 
 if __name__ == '__main__':
     logging.basicConfig(
-        level=logging.DEBUG,
+        level=logging.WARN,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
         encoding="utf-8"
